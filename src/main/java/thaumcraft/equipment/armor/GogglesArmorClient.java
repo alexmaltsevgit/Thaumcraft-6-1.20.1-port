@@ -19,7 +19,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import thaumcraft.api.aspects.AspectList;
-import thaumcraft.api.aspects.IAspectContainer;
 
 import javax.annotation.Nullable;
 
@@ -38,10 +37,8 @@ public final class GogglesArmorClient {
         if (mc.level == null || mc.player == null || mc.options.hideGui || mc.screen != null || mc.isPaused()
                 || !mc.player.isAlive() || mc.player.isSpectator() || !GogglesArmorSupport.hasGoggles(mc.player)
                 || !(mc.hitResult instanceof BlockHitResult hit)) return null;
-        var blockEntity = mc.level.getBlockEntity(hit.getBlockPos());
-        if (!(blockEntity instanceof IAspectContainer holder)) return null;
-        AspectList aspects = holder.getAspects();
-        return aspects == null || aspects.size() == 0 ? null : new Container(hit.getBlockPos(), hit.getDirection(), aspects);
+        AspectList aspects = GogglesArmorSupport.containerAspects(mc.level.getBlockEntity(hit.getBlockPos()));
+        return aspects == null ? null : new Container(hit.getBlockPos(), hit.getDirection(), aspects);
     }
 
     /** Scanner's generic block-composition overlay can defer to this original goggles contents popup. */
