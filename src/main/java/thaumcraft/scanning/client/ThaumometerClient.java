@@ -254,9 +254,6 @@ public final class ThaumometerClient {
                 if (vis > 0) number(graphics, current.vis(), 18, visStart, 15641343);
                 if (flux > 0) number(graphics, current.flux(), 18, fluxStart - 4, 11145659);
             }
-            var target = currentTarget();
-            if (target != null && target.location().kind() == ThaumometerItem.TargetKind.HELD_ITEM)
-                heldAspects(graphics, target.aspects(), width, height);
             graphics.flush();
         } finally {
             graphics.pose().popPose();
@@ -264,6 +261,33 @@ public final class ThaumometerClient {
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
         }
+
+        var target = aspectTarget();
+        if (target != null && useAspectHud(mc, target)) {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            try {
+                drawHudAspects(graphics, target.aspects(), width, height);
+                graphics.flush();
+            } finally {
+                graphics.setColor(1, 1, 1, 1);
+                RenderSystem.disableBlend();
+            }
+        }
+    }
+
+    @Nullable private static ScanningNetwork.Target aspectTarget() {
+        var target = currentTarget();
+        // Keep the goggles' container contents display exclusive.
+        if (target != null && target.location().kind() == ThaumometerItem.TargetKind.BLOCK
+                && thaumcraft.equipment.armor.GogglesArmorClient.hasContainerPopup(target.location().blockPos()))
+            return null;
+        return target;
+    }
+
+    private static boolean useAspectHud(Minecraft mc, ScanningNetwork.Target target) {
+        return ThaumometerAspectHudLayout.usesHud(mc.options.getCameraType().isFirstPerson(),
+                target.location().kind() == ThaumometerItem.TargetKind.HELD_ITEM);
     }
 
     private static void number(GuiGraphics graphics, float value, float x, float y, int color) {
@@ -274,16 +298,16 @@ public final class ThaumometerClient {
         graphics.pose().popPose();
     }
 
-    /** The port's other-hand scan has no world position: use the original coloured icons beside the crosshair. */
-    private static void heldAspects(GuiGraphics graphics, List<ScanningNetwork.AspectAmount> aspects, int width, int height) {
+    /** First-person icons are drawn after the held model, outside the aura meter's vertical offset. */
+    private static void drawHudAspects(GuiGraphics graphics, List<ScanningNetwork.AspectAmount> aspects, int width, int height) {
         Font font = Minecraft.getInstance().font;
-        for (int i = 0; i < aspects.size(); i++) {
+        var layout = ThaumometerAspectHudLayout.of(width, height, aspects.size());
+        for (int i = 0; i < layout.count(); i++) {
             var value = aspects.get(i);
             Aspect aspect = Aspect.getAspect(value.tag());
             if (aspect == null) continue;
-            int row = i / 5, columns = Math.min(5, aspects.size() - row * 5);
-            int x = width / 2 + (i % 5) * 20 - columns * 10 + 2;
-            int y = height / 2 + 22 + row * 22;
+            int x = layout.x(i);
+            int y = layout.y(i);
             int color = aspect.getColor();
             graphics.setColor(((color >> 16) & 255) / 255F, ((color >> 8) & 255) / 255F, (color & 255) / 255F, .75F);
             graphics.blit(aspect.getImage(), x, y, 0, 0, 16, 16, 16, 16);
@@ -297,11 +321,9 @@ public final class ThaumometerClient {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !visible()) return;
         ++worldRenderCount;
         Minecraft mc = Minecraft.getInstance();
-        var target = currentTarget();
-        if (target != null && target.location().kind() != ThaumometerItem.TargetKind.HELD_ITEM)
-            if (target.location().kind() != ThaumometerItem.TargetKind.BLOCK
-                    || !thaumcraft.equipment.armor.GogglesArmorClient.hasContainerPopup(target.location().blockPos()))
-                worldAspects(event, target);
+        var target = aspectTarget();
+        if (target != null && !useAspectHud(mc, target))
+            worldAspects(event, target);
         for (ThaumometerRune rune : RUNES) rune.render(event.getPoseStack(), event.getCamera().getPosition(), event.getPartialTick(), WORLD_BUFFERS);
         for (ThaumometerSparkle sparkle : SPARKLES)
             sparkle.render(event.getPoseStack(), event.getCamera(), event.getPartialTick(), WORLD_BUFFERS);
