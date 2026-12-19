@@ -23,6 +23,7 @@ public final class FocalManipulatorScreen extends AbstractContainerScreen<FocalM
     private static final ResourceLocation FRAME = gui("gui_wandtable"), BACK = gui("gui_wandtable2"), INVENTORY = gui("gui_wandtable3"), BASE = gui("gui_base");
     private static final ResourceLocation MEDIUM = tex("textures/foci/_medium.png"), EFFECT = tex("textures/foci/_effect.png");
     private FocusGraph draft = new FocusGraph(List.of());
+    private ItemStack hoveredRequiredCrystal = ItemStack.EMPTY;
     private long seenRevision = -1;
     private int selected = 1, partsStart, scrollY,scrollX;
     private boolean dirty, changingName;
@@ -176,6 +177,7 @@ public final class FocalManipulatorScreen extends AbstractContainerScreen<FocalM
     }
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
     @Override protected void renderBg(GuiGraphics graphics, float partial, int mouseX, int mouseY) {
+        hoveredRequiredCrystal = ItemStack.EMPTY;
         RenderSystem.enableBlend();
         graphics.blit(BACK,leftPos,topPos,0,0,231,231,256,256);
         graphics.blit(INVENTORY,leftPos-71,topPos-3,0,0,71,239,256,256);
@@ -239,8 +241,10 @@ public final class FocalManipulatorScreen extends AbstractContainerScreen<FocalM
         int i = 0;
         for (var entry : crystals.entrySet()) {
             ItemStack crystal = AspectCrystalItem.create(Aspect.getAspect(entry.getKey()),entry.getValue());
-            int x = leftPos+234+(i%5)*16, y = topPos+110+(i/5)*16;
-            graphics.renderItem(crystal,x,y); graphics.renderItemDecorations(font,crystal,x,y); i++;
+            var cell = RequiredCrystalCell.at(i++, leftPos, topPos);
+            graphics.renderItem(crystal, cell.x(), cell.y());
+            graphics.renderItemDecorations(font, crystal, cell.x(), cell.y());
+            if (cell.contains(mouseX, mouseY)) hoveredRequiredCrystal = crystal;
         }
         if (menu.busy()) graphics.drawString(font,Component.translatable("gui.thaumcraft.focal.busy"),leftPos+230,topPos+146,0xAACCFF);
         else if (!menu.status().isEmpty() && !menu.status().equals("ACCEPTED")) {
@@ -287,7 +291,13 @@ public final class FocalManipulatorScreen extends AbstractContainerScreen<FocalM
         if (!enabled) graphics.drawString(font,"×",x+7,y+4,0xB86B69);
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics); super.render(graphics,mouseX,mouseY,partial); renderTooltip(graphics,mouseX,mouseY);
+        renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partial);
+        if (!hoveredRequiredCrystal.isEmpty() && menu.getCarried().isEmpty()) {
+            graphics.renderTooltip(font, hoveredRequiredCrystal, mouseX, mouseY);
+            return;
+        }
+        renderTooltip(graphics, mouseX, mouseY);
         if(confirm.isHoveredOrFocused())graphics.renderTooltip(font,Component.translatable("wandtable.text3"),mouseX,mouseY);
         List<FocusNodeRegistry.Definition> parts = parts();
         for (int i = 0; i < 6 && partsStart+i < parts.size(); i++) if (hovered(mouseX,mouseY,leftPos+28,topPos+33+i*25,20,20)) {
